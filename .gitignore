@@ -1,0 +1,10 @@
+.env
+.venv/
+__pycache__/
+data/
+my-portfolio.md
+tests/reports/
+briefings/
+.idea/
+.DS_Store
+*.pyc

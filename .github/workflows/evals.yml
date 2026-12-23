@@ -1,0 +1,46 @@
+# Behaviour tests with the real agent and a judge model. They cost a little API money,
+# so they run only when started by hand from the Actions tab.
+# Needs a repository secret ANTHROPIC_API_KEY (Settings → Secrets and variables → Actions).
+name: Behaviour tests (evals)
+
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Run only cases whose name contains these words (space-separated, empty = all)"
+        required: false
+        default: ""
+      slow:
+        description: "Include slow cases (the briefing: many web searches, costs more)"
+        type: boolean
+        default: false
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Run behaviour tests
+        env:                      # inputs passed as variables, not pasted into the script
+          ONLY: ${{ inputs.only }}
+          SLOW: ${{ inputs.slow }}
+        run: |
+          ARGS=()
+          if [ -n "$ONLY" ]; then read -ra WORDS <<< "$ONLY"; ARGS+=(--only "${WORDS[@]}"); fi
+          if [ "$SLOW" = "true" ]; then ARGS+=(--slow); fi
+          python -m tests.evals "${ARGS[@]}"
+      - name: Save the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-report
+          path: tests/reports/
+          if-no-files-found: ignore
