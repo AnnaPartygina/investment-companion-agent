@@ -41,7 +41,7 @@ Example: when the agent once ignored a question typed at the save prompt, the fi
 
 ## Comparing prompt versions
 
-`python -m tests.evals --system prompts/archive/<old-version>.md` runs the same cases on an older prompt. This was used to verify a prompt refactor, which also uncovered two rules that an earlier edit had accidentally deleted.
+`python -m tests.evals --system companion/prompts/archive/<old-version>.md` runs the same cases on an older prompt. This was used to verify a prompt refactor, which also uncovered two rules that an earlier edit had accidentally deleted.
 
 ## Continuous integration
 

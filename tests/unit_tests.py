@@ -11,8 +11,7 @@ from pathlib import Path
 
 from datetime import date
 
-import data_tools
-import portfolio
+from companion import data_tools, portfolio
 
 PASSED: list[str] = []
 FAILED: list[str] = []

@@ -21,13 +21,18 @@ The agent talks in Ukrainian by default (or in the language you write in). → [
 
 ## How it's built
 
+**One agent, several ways to talk to it.** The core holds everything the agent knows and does; interfaces are thin "front doors" on top of it.
+
 ```
-app.py              console, commands, input handling, activity display
-prompts/            the agent's behaviour, asset & tax knowledge, the briefing task
-portfolio.py        read / update the portfolio file (diff + confirmation enforced in code)
-data_tools.py       exact figures with history, source and date
-tests/              unit tests, live data checks, behaviour tests (evals)
-.github/workflows/  CI
+companion/                the core
+  agent.py                agent setup + a conversation session any interface can drive
+  prompts/                the agent's behaviour, asset & tax knowledge, the briefing task
+  portfolio.py            read / update the portfolio file (diff + confirmation enforced in code)
+  data_tools.py           exact figures with history, source and date
+interfaces/
+  console.py              the terminal interface (a Telegram bot is next)
+tests/                    unit tests, live data checks, behaviour tests (evals)
+.github/workflows/        CI
 ```
 
 Claude Agent SDK (Python) · Claude model · NBU, FRED and CoinGecko open data. → [Architecture and key decisions](docs/architecture.md)
@@ -60,9 +65,9 @@ cp .env.example .env                   # then paste your API key into .env
 
 Run with the made-up example portfolio:
 ```
-PORTFOLIO_FILE=examples/my-portfolio.example.md python app.py
+PORTFOLIO_FILE=examples/my-portfolio.example.md python -m interfaces.console
 ```
-or with your own: `python app.py` creates `my-portfolio.md` on the first run.
+or with your own: `python -m interfaces.console` creates `my-portfolio.md` on the first run.
 
 Commands: `/briefing` (`/briefing month`), `/portfolio`, `/reset`, `/exit`. The session cost is shown on exit. Web search costs about $10 per 1,000 searches plus tokens; it must be allowed in the Claude Console (Settings → Capabilities), which is the default.
 
@@ -74,7 +79,7 @@ python -m tests.data_check     # free: checks the live data sources
 python -m tests.evals          # small API cost: behaviour tests; --slow adds the briefing case
 ```
 
-`tests.evals` options: `--only gold taxes` runs matching cases, `--system <file>` tests another prompt version (e.g. one from `prompts/archive/`), `--repeat 3` runs each case several times. Reports with all conversations are saved in `tests/reports/` (latest 20 kept).
+`tests.evals` options: `--only gold taxes` runs matching cases, `--system <file>` tests another prompt version (e.g. one from `companion/prompts/archive/`), `--repeat 3` runs each case several times. Reports with all conversations are saved in `tests/reports/` (latest 20 kept).
 
 ## Privacy
 
@@ -82,9 +87,9 @@ Your portfolio (`my-portfolio.md`), briefings (`briefings/`), test reports and A
 
 ## Roadmap
 
-- **Next:** a calculator tool (after-tax yields, impact in hryvnia) and idea comparison ("what else could I do with my USD OVDP?").
-- **Then:** a weekly rhythm with "since your last briefing", drift check against the intended split.
-- **Later:** from personal tool to product — a web or Telegram interface, multiple users, a deployment pipeline.
+- **Next:** a Telegram bot interface, hosted on a server with automatic deployment (CD), including a weekly briefing pushed every Monday.
+- **Then:** a calculator tool (after-tax yields, impact in hryvnia) and idea comparison ("what else could I do with my USD OVDP?"); "since your last briefing"; drift check against the intended split.
+- **Later, if there's demand:** multiple users (per-user portfolios, usage limits, privacy), possibly a web interface.
 
 ## Data sources
 
@@ -92,7 +97,7 @@ National Bank of Ukraine open data (bank.gov.ua) · FRED, Federal Reserve Bank o
 
 ## Licence
 
-[MIT](LICENSE)
+[PolyForm Noncommercial 1.0.0](LICENSE.md): free to use, study and change for noncommercial purposes such as personal use, learning or research. Commercial use requires a separate agreement with the author.
 
 ---
 

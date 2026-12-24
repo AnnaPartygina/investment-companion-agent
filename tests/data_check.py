@@ -9,7 +9,7 @@ the agent falls back to web search for it, but it's worth knowing.
 import asyncio
 import time
 
-import data_tools
+from companion import data_tools
 
 CHECKS = [
     ("NBU exchange rates (USD, EUR)", lambda: data_tools.exchange_rates(["USD", "EUR"]),

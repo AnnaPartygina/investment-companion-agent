@@ -1,7 +1,7 @@
 # My portfolio
 
 _This is a made-up example. Copy it to `my-portfolio.md` in the project folder, or run the app with
-`PORTFOLIO_FILE=examples/my-portfolio.example.md python app.py` to try it without your own data._
+`PORTFOLIO_FILE=examples/my-portfolio.example.md python -m interfaces.console` to try it without your own data._
 
 ## Holdings
 

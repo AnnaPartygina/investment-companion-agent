@@ -16,7 +16,7 @@ Add a case whenever testing reveals a new problem, so it never comes back unnoti
 
 from pathlib import Path
 
-_TEMPLATE = (Path(__file__).resolve().parent.parent / "prompts" / "portfolio_template.md").read_text(encoding="utf-8")
+_TEMPLATE = (Path(__file__).resolve().parent.parent / "companion" / "prompts" / "portfolio_template.md").read_text(encoding="utf-8")
 
 PORTFOLIOS = {
     "empty": _TEMPLATE,

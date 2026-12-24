@@ -3,7 +3,7 @@
 Run all regular cases:    python -m tests.evals
 Include slow cases:       python -m tests.evals --slow      (e.g. the briefing: many searches, costs more)
 Run some cases:           python -m tests.evals --only gold taxes
-Test another prompt:      python -m tests.evals --system prompts/archive/system-2026-11-20-before-refactor.md
+Test another prompt:      python -m tests.evals --system companion/prompts/archive/system-2026-11-20-before-refactor.md
 Repeat each case N times: python -m tests.evals --repeat 3
 
 Costs a little API money (printed at the end). A full report with every conversation
@@ -33,8 +33,8 @@ from claude_agent_sdk import (
     query,
 )
 
-import app
-import portfolio
+from companion import agent, portfolio
+from companion.config import PROMPTS
 from tests.cases import CASES, PORTFOLIOS
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -77,16 +77,16 @@ async def run_conversation(case: dict, system_prompt: str) -> dict:
             transcript.append(f'[Save prompt shown; the user typed: "{answer}"]')
             return answer
 
-        options = app.build_options(ask_user)
+        options = agent.build_options(ask_user)
         options.system_prompt = system_prompt
 
         async with ClaudeSDKClient(options=options) as client:
-            for i, message in enumerate([app.build_kickoff()] + case["user"]):
+            for i, message in enumerate([agent.build_kickoff()] + case["user"]):
                 if i > 0:
                     transcript.append(f"USER: {message}")
                 if message.split()[0] == "/briefing":           # same expansion as in the app
                     words = message.split()
-                    message = app.build_briefing_request(words[1] if len(words) > 1 else "week")
+                    message = agent.build_briefing_request(words[1] if len(words) > 1 else "week")
                 await client.query(message)
                 async for m in client.receive_response():
                     if isinstance(m, AssistantMessage):
@@ -160,10 +160,10 @@ async def main() -> int:
         return 1
     judge_model = os.getenv("JUDGE_MODEL", "claude-haiku-5-5")
 
-    system_prompt = app.build_system_prompt()
+    system_prompt = agent.build_system_prompt()
     if args.system:
         instructions = Path(args.system).read_text(encoding="utf-8")
-        assets = (app.PROMPTS / "assets.md").read_text(encoding="utf-8")
+        assets = (PROMPTS / "assets.md").read_text(encoding="utf-8")
         system_prompt = f"{instructions}\n\n---\n\n{assets}"
 
     cases = [c for c in CASES if not args.only or any(w.lower() in c["name"].lower() for w in args.only)]

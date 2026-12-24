@@ -12,11 +12,11 @@ from typing import Any
 
 from claude_agent_sdk import create_sdk_mcp_server, tool
 
-ROOT = Path(__file__).parent
+from companion.config import PROJECT_ROOT, PROMPTS
 # The portfolio file to use. Set PORTFOLIO_FILE to try the app with another file,
-# e.g. PORTFOLIO_FILE=examples/my-portfolio.example.md python app.py
-PORTFOLIO_FILE = Path(os.getenv("PORTFOLIO_FILE") or ROOT / "my-portfolio.md")
-TEMPLATE_FILE = ROOT / "prompts" / "portfolio_template.md"
+# e.g. PORTFOLIO_FILE=examples/my-portfolio.example.md python -m interfaces.console
+PORTFOLIO_FILE = Path(os.getenv("PORTFOLIO_FILE") or PROJECT_ROOT / "my-portfolio.md")
+TEMPLATE_FILE = PROMPTS / "portfolio_template.md"
 
 SERVER_NAME = "portfolio"
 TOOL_NAMES = [f"mcp__{SERVER_NAME}__read_portfolio", f"mcp__{SERVER_NAME}__update_portfolio"]

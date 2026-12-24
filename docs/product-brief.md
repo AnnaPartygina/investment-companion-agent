@@ -56,4 +56,6 @@ The first idea was a **goal-based planner for beginners** ("save for a flat in 5
 | 3a | Data tools (exact figures with history) | ✅ Done |
 | 3b | Calculator (after-tax yields, impact in hryvnia) + idea comparison | Next |
 | 4 | Weekly rhythm, "since your last briefing", drift check vs intended split | Planned |
-| 5 | From personal tool to product: web or Telegram interface, multi-user, deployment pipeline | Idea |
+| — | Core + interfaces structure (console stays) | ✅ Done |
+| 5 | Telegram bot for the author, hosted, with automatic deployment and a weekly push briefing | Next |
+| 6 | If a partner (e.g. an investment course author) is interested: pilot with a few users — per-user portfolios, usage limits, privacy | Idea |
