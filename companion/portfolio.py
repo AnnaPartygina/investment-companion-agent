@@ -7,6 +7,7 @@ which shows the user exactly what would change and saves only after they confirm
 import difflib
 import os
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +22,16 @@ TEMPLATE_FILE = PROMPTS / "portfolio_template.md"
 SERVER_NAME = "portfolio"
 TOOL_NAMES = [f"mcp__{SERVER_NAME}__read_portfolio", f"mcp__{SERVER_NAME}__update_portfolio"]
 
-GRAY, GREEN, RED, BOLD, RESET = "\033[90m", "\033[92m", "\033[91m", "\033[1m", "\033[0m"
+
+
+@dataclass
+class Question:
+    """A question the agent's tools ask the user. Each interface shows it its own way
+    (coloured lines in the console, a message with buttons in Telegram)."""
+    title: str                                        # e.g. "Пропоную оновити my-portfolio.md: …"
+    changes: list[tuple[str, str]] = field(default_factory=list)   # ("-", removed line) / ("+", added line)
+    prompt: str = "Зберегти ці зміни?"
+    options: tuple[str, str] = ("так", "ні")
 
 YES_ANSWERS = {"так", "т", "yes", "y", "+", "ок", "ok", "да", "зберегти", "зберігай"}
 NO_ANSWERS = {"ні", "н", "no", "n", "-", "не треба", "не зберігай"}
@@ -54,25 +64,23 @@ def has_holdings(text: str) -> bool:
     return False
 
 
-def colored_diff(old: str, new: str) -> str:
-    """Shows only the changed lines: removed in red, added in green."""
-    lines = []
+def diff_lines(old: str, new: str) -> list[tuple[str, str]]:
+    """Only the changed lines: ("-", removed) and ("+", added); blank-line-only changes are skipped."""
+    changes = []
     for line in difflib.unified_diff(old.splitlines(), new.splitlines(), lineterm="", n=0):
         if line.startswith(("---", "+++", "@@")) or not line[1:].strip():
-            continue                          # skip headers and blank-line-only changes
-        if line.startswith("-"):
-            lines.append(f"{RED}  − прибрати: {line[1:].strip()}{RESET}")
-        elif line.startswith("+"):
-            lines.append(f"{GREEN}  + додати:   {line[1:].strip()}{RESET}")
-    return "\n".join(lines)
+            continue
+        if line[0] in "-+":
+            changes.append((line[0], line[1:].strip()))
+    return changes
 
 
 def _text(result: str) -> dict[str, Any]:
     return {"content": [{"type": "text", "text": result}]}
 
 
-def build_server(ask_user: Callable[[str], Awaitable[str]]):
-    """Creates the portfolio tools. `ask_user` asks a question in the console and returns the answer."""
+def build_server(ask_user: Callable[[Question], Awaitable[str]]):
+    """Creates the portfolio tools. `ask_user` shows a Question to the user and returns their answer."""
 
     @tool(
         "read_portfolio",
@@ -96,16 +104,14 @@ def build_server(ask_user: Callable[[str], Awaitable[str]]):
         if new == old:
             return _text("No changes: the file already has this content.")
 
-        print(f"\n{BOLD}Пропоную оновити my-portfolio.md:{RESET} {args.get('summary', '')}")
-        print(colored_diff(old, new))
-        answer = (await ask_user("Зберегти ці зміни? (так/ні): ")).strip()
+        question = Question(title=f"Пропоную оновити {PORTFOLIO_FILE.name}: {args.get('summary', '')}",
+                            changes=diff_lines(old, new))
+        answer = (await ask_user(question)).strip()
 
         if answer.lower() in YES_ANSWERS:
             PORTFOLIO_FILE.write_text(new, encoding="utf-8")
-            print(f"{GRAY}(збережено){RESET}\n")
-            return _text("Saved. The file now has the new content.")
+            return _text("Saved. The file now has the new content. Tell the user briefly that it is saved.")
 
-        print(f"{GRAY}(не збережено){RESET}\n")
         if not answer or answer.lower() in NO_ANSWERS:
             return _text("The user declined. Nothing was saved. Ask what they would like to correct.")
         # The user wrote something else (e.g. a question): pass it on so it is not lost.

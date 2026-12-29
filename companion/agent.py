@@ -1,7 +1,7 @@
 """The agent: its configuration and a conversation session that any interface can drive.
 
 An interface (console, Telegram bot) creates a CompanionSession and passes callbacks:
-- ask_user(question) -> answer   asks the user something from inside a tool (e.g. "save?")
+- ask_user(question) -> answer   shows a portfolio.Question (e.g. "save these changes?") and returns the answer
 - on_text(text)                  the agent wrote something
 - on_activity(description)       the agent is using a tool ("шукаю: …"), so long research doesn't look frozen
 - on_error(message)              something went wrong
@@ -34,7 +34,7 @@ BRIEFING_PERIODS = {
     "місяць": ("one month (the last 30 days)", "-month"),
 }
 
-AskUser = Callable[[str], Awaitable[str]]
+AskUser = Callable[[portfolio.Question], Awaitable[str]]
 Notify = Callable[[str], Awaitable[None]]
 
 

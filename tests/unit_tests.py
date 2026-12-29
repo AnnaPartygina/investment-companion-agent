@@ -1,4 +1,4 @@
-"""Free, fast checks of the deterministic code (no API calls).
+"""Free, fast checks of the deterministic code and the Telegram bot flows (no API calls, no network).
 
 Run:  python -m tests.unit_tests
 """
@@ -12,6 +12,7 @@ from pathlib import Path
 from datetime import date
 
 from companion import data_tools, portfolio
+from interfaces import telegram_format as tf
 
 PASSED: list[str] = []
 FAILED: list[str] = []
@@ -46,16 +47,18 @@ async def test_portfolio() -> None:
     check("empty template has no holdings", not portfolio.has_holdings(template))
     check("a filled row counts as holdings", portfolio.has_holdings(filled))
 
-    diff = portfolio.colored_diff("a\n\nb\n", "a\nc\n")
-    check("diff labels removed and added lines", "прибрати: b" in diff and "додати:   c" in diff)
-    check("diff hides blank-line-only changes", diff.count("\n") == 1)
+    changes = portfolio.diff_lines("a\n\nb\n", "a\nc\n")
+    check("diff lists removed and added lines", ("-", "b") in changes and ("+", "c") in changes)
+    check("diff hides blank-line-only changes", len(changes) == 2)
 
     with tempfile.TemporaryDirectory() as tmp:
         portfolio.PORTFOLIO_FILE = Path(tmp) / "my-portfolio.md"
         portfolio.PORTFOLIO_FILE.write_text(template, encoding="utf-8")
         answers = iter(["так", "ні", "а що краще?", ""])
+        questions: list[portfolio.Question] = []
 
-        async def ask_user(question: str) -> str:
+        async def ask_user(question: portfolio.Question) -> str:
+            questions.append(question)
             return next(answers)
 
         update = capture_tools(ask_user)["update_portfolio"].handler
@@ -76,6 +79,8 @@ async def test_portfolio() -> None:
               "20000" in portfolio.read() and "а що краще?" in text(r_other))
         check("empty answer does not save", "declined" in text(r_empty))
         check("identical content is reported as no change", "No changes" in text(r_same))
+        check("the user is shown the summary and the changed lines",
+              "my-portfolio.md" in questions[0].title and ("+", "| ОВДП | 20000 | USD | Банк | |") in questions[0].changes)
 
 
 def test_data_tools() -> None:
@@ -110,11 +115,47 @@ def test_data_tools() -> None:
           [(date(2026, 11, 17), 7340.53), (date(2026, 11, 19), 7323.63)])
 
 
+def test_telegram_format() -> None:
+    print("Telegram formatting (no network)")
+    html_text = tf.markdown_to_telegram_html(
+        "# Брифінг\n**Головне** і *деталі*\n- пункт\n[НБУ](https://bank.gov.ua/ua?a=1&b=2)\n5 < 6 & 7")
+    check("heading and bold become <b>", "<b>Брифінг</b>" in html_text and "<b>Головне</b>" in html_text)
+    check("italic and bullets", "<i>деталі</i>" in html_text and "• пункт" in html_text)
+    check("links keep their address", '<a href="https://bank.gov.ua/ua?a=1&amp;b=2">НБУ</a>' in html_text)
+    check("special characters are escaped", "5 &lt; 6 &amp; 7" in html_text)
+
+    table = tf.markdown_to_telegram_html("| Актив | Сума |\n|---|---|\n| **ОВДП** | 20 000 |")
+    check("tables become aligned monospace without the separator row",
+          table == "<pre>Актив  Сума\nОВДП   20 000</pre>")
+
+    paragraphs = "\n\n".join(f"Абзац {i}: " + "слово " * 150 for i in range(10))
+    table_md = "| A | B |\n|---|---|\n" + "\n".join(f"| {i} | {i * 2} |" for i in range(30))
+    chunks = tf.split_markdown(paragraphs + "\n\n" + table_md)
+    check("long text is split under the limit", len(chunks) > 1 and all(len(c) <= tf.CHUNK_LIMIT for c in chunks))
+    check("splitting keeps every paragraph", all(any(f"Абзац {i}:" in c for c in chunks) for i in range(10)))
+    check("a table stays in one message", any("| A | B |" in c and "| 29 | 58 |" in c for c in chunks))
+    check("one very long line is cut safely",
+          all(len(c) <= 100 for c in tf.split_markdown("x" * 250, limit=100)))
+
+    question = portfolio.Question(title="Пропоную оновити my-portfolio.md: <ОВДП>",
+                                  changes=[("-", "старий"), ("+", "новий & кращий")])
+    q_html = tf.question_to_html(question)
+    check("save question shows the changes, escaped",
+          "➖ прибрати: старий" in q_html and "➕ додати: новий &amp; кращий" in q_html and "&lt;ОВДП&gt;" in q_html)
+    check("allowed users are read from .env text", tf.parse_allowed_users("123, 456; x, -100") == {123, 456, -100})
+    check("no allowed users when empty", tf.parse_allowed_users(None) == set())
+
+
 def main() -> int:
     asyncio.run(test_portfolio())
     test_data_tools()
-    print(f"\n{len(PASSED)} passed, {len(FAILED)} failed")
-    return 1 if FAILED else 0
+    test_telegram_format()
+
+    from tests import bot_tests                 # last: it replaces parts of the agent with simulations
+    asyncio.run(bot_tests.run())
+    passed, failed = len(PASSED) + len(bot_tests.PASSED), len(FAILED) + len(bot_tests.FAILED)
+    print(f"\n{passed} passed, {failed} failed")
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

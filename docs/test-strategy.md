@@ -5,6 +5,7 @@ Testing an AI agent needs more than classic unit tests: the same question can ge
 | Level | What it checks | How | Cost | When |
 |---|---|---|---|---|
 | **Unit tests** — `tests/unit_tests.py` | Deterministic code: portfolio file detection, labelled diff, the save confirmation flow, calculation of changes, parsing of NBU and FRED data | Plain assertions, no network | Free, ~1 s | Every push (CI) |
+| **Bot flow tests** — `tests/bot_tests.py` | The Telegram bot's behaviour: access control, formatted answers, status line, Так / Ні buttons, typed answers, busy-agent handling, briefing splitting and saving | The real bot code driven by a simulated Telegram and a simulated agent | Free, ~1 s | Every push (CI, as part of the unit tests) |
 | **Data source checks** — `tests/data_check.py` | Each live source still responds in the expected format | Real requests to NBU, CoinGecko, FRED | Free, ~10 s | Weekly (CI) and on demand |
 | **Behaviour tests (evals)** — `tests/evals.py` | The agent's behaviour in scripted conversations | Real agent; a cheaper judge model checks plain-language criteria; exact checks in code where possible | Small API cost per run | After every prompt or model change |
 | **Exploratory user testing** | Everything else: tone, usefulness, surprises | The author uses the agent for her own portfolio | — | Continuously |
@@ -24,8 +25,10 @@ Example: when the agent once ignored a question typed at the save prompt, the fi
 
 | Area | Unit tests | Evals |
 |---|---|---|
-| Portfolio file and confirmation | 9 | 2 |
+| Portfolio file and confirmation | 10 | 2 |
 | Data calculations and parsing | 10 | 1 |
+| Telegram formatting and splitting | 12 | — |
+| Telegram bot flows (simulated) | 14 | — |
 | Tone and scope (no warnings, no lectures, no forecasts, no app instructions, access) | — | 5 |
 | Decisions and taxes | — | 2 |
 | Current data and honest fallback | — | 1 |
@@ -51,6 +54,7 @@ Example: when the agent once ignored a question typed at the save prompt, the fi
 
 ## Known gaps
 
-- The console input handling (combining pasted lines, holding typed-ahead text) was verified with scripted dry runs, not automated tests.
+- The console input handling (combining pasted lines, holding typed-ahead text) was verified with scripted dry runs, not automated tests. The equivalent Telegram behaviour is covered by the bot flow tests.
+- The bot flow tests simulate Telegram; behaviour against the real Telegram API is checked manually.
 - Evals use a judge model, which can itself be wrong; reports are reviewed when a case fails.
 - Live data sources can change format or rate-limit; the agent falls back to web search, and the weekly check reports it.

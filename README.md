@@ -30,7 +30,9 @@ companion/                the core
   portfolio.py            read / update the portfolio file (diff + confirmation enforced in code)
   data_tools.py           exact figures with history, source and date
 interfaces/
-  console.py              the terminal interface (a Telegram bot is next)
+  console.py              the terminal interface
+  telegram_bot.py         the Telegram bot (save confirmation as buttons, long briefings split)
+  telegram_format.py      Markdown → Telegram formatting, message splitting
 tests/                    unit tests, live data checks, behaviour tests (evals)
 .github/workflows/        CI
 ```
@@ -41,7 +43,7 @@ Claude Agent SDK (Python) · Claude model · NBU, FRED and CoinGecko open data. 
 
 Testing an AI agent needs more than unit tests — the same question gets a differently worded answer each time. → [Test strategy](docs/test-strategy.md)
 
-- **19 unit tests** for deterministic code (portfolio file, confirmation flow, data calculations) — run on every push.
+- **46 automated checks on every push:** unit tests for deterministic code (portfolio file, confirmation flow, data calculations, Telegram formatting) and **bot flow tests** that drive the real Telegram bot code with a simulated Telegram and a simulated agent (access control, buttons, busy-agent handling, long briefings).
 - **Live data checks** for every data source — run weekly.
 - **13 behaviour tests (evals):** scripted conversations checked by a judge model against plain-language criteria (behaviour, not wording), plus exact checks in code (e.g. "the file was not changed").
 - **Every problem found in user testing becomes a test case.** → [User-test log](docs/user-test-log.md) (13 findings: problem → root cause → fix → regression protection)
@@ -69,12 +71,21 @@ PORTFOLIO_FILE=examples/my-portfolio.example.md python -m interfaces.console
 ```
 or with your own: `python -m interfaces.console` creates `my-portfolio.md` on the first run.
 
-Commands: `/briefing` (`/briefing month`), `/portfolio`, `/reset`, `/exit`. The session cost is shown on exit. Web search costs about $10 per 1,000 searches plus tokens; it must be allowed in the Claude Console (Settings → Capabilities), which is the default.
+Commands: `/briefing` (`/briefing month`), `/portfolio`, `/reset`, `/exit`. The session cost is shown on exit.
+
+### Telegram bot
+
+1. In Telegram, message **@BotFather**, send `/newbot`, choose a name and a username ending in `bot`.
+2. Add the token to `.env`: `TELEGRAM_BOT_TOKEN=…`
+3. Start the bot: `python -m interfaces.telegram_bot`
+4. Message your bot. It answers only allowed users: the first time, it replies with your Telegram ID. Add it to `.env` as `TELEGRAM_ALLOWED_USERS=<your id>` and restart the bot.
+
+Commands: `/briefing` (`/briefing month`), `/portfolio`, `/reset`, `/cost`, `/help`. Proposed portfolio changes come with **Так / Ні** buttons. The bot runs while your computer is on; hosting it on a server is the next step. Web search costs about $10 per 1,000 searches plus tokens; it must be allowed in the Claude Console (Settings → Capabilities), which is the default.
 
 ## Tests
 
 ```
-python -m tests.unit_tests     # free
+python -m tests.unit_tests     # free: unit tests + simulated Telegram bot flows
 python -m tests.data_check     # free: checks the live data sources
 python -m tests.evals          # small API cost: behaviour tests; --slow adds the briefing case
 ```
@@ -87,7 +98,7 @@ Your portfolio (`my-portfolio.md`), briefings (`briefings/`), test reports and A
 
 ## Roadmap
 
-- **Next:** a Telegram bot interface, hosted on a server with automatic deployment (CD), including a weekly briefing pushed every Monday.
+- **Now:** the Telegram bot (built); next, hosting it on a server with automatic deployment (CD), including a weekly briefing pushed every Monday.
 - **Then:** a calculator tool (after-tax yields, impact in hryvnia) and idea comparison ("what else could I do with my USD OVDP?"); "since your last briefing"; drift check against the intended split.
 - **Later, if there's demand:** multiple users (per-user portfolios, usage limits, privacy), possibly a web interface.
 

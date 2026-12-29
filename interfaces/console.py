@@ -13,7 +13,7 @@ from companion import portfolio
 from companion.agent import BRIEFING_PERIODS, CompanionSession, read_prompt
 from companion.config import PROJECT_ROOT, load_settings, model_name
 
-GRAY, CYAN, GREEN, RED, RESET = "\033[90m", "\033[96m", "\033[92m", "\033[91m", "\033[0m"
+GRAY, CYAN, GREEN, RED, BOLD, RESET = "\033[90m", "\033[96m", "\033[92m", "\033[91m", "\033[1m", "\033[0m"
 
 
 class InputReader:
@@ -83,8 +83,14 @@ class ConsoleOutput:
         self.reader = reader
         self.label_shown = False
 
-    async def ask_user(self, question: str) -> str:
-        return await self.reader.read_message(f"{CYAN}{question}{RESET}") or ""
+    async def ask_user(self, question: portfolio.Question) -> str:
+        """Shows a question from the agent's tools: removed lines in red, added in green."""
+        print(f"\n{BOLD}{question.title}{RESET}")
+        for kind, line in question.changes:
+            print(f"{RED}  − прибрати: {line}{RESET}" if kind == "-" else f"{GREEN}  + додати:   {line}{RESET}")
+        answer = await self.reader.read_message(f"{CYAN}{question.prompt} ({'/'.join(question.options)}): {RESET}")
+        print()
+        return answer or ""
 
     async def on_thinking(self) -> None:
         self.label_shown = False
