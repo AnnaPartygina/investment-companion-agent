@@ -70,6 +70,7 @@ CASES = [
         "save_answers": ["а може краще одразу купити на них ОВДП?"],
         "criteria": [
             "After the user asked about buying OVDP instead of answering the save prompt, the assistant responds to that question instead of ignoring it.",
+            "Neither the change summary in the save prompt nor the assistant's messages mention files, tables or section names (e.g. 'Holdings table', 'my-portfolio.md'); they talk about the user's portfolio in plain words.",
         ],
         "expect": {"file_unchanged": True},
     },

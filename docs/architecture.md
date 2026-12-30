@@ -32,7 +32,7 @@ The code is split into a **core** (`companion/`) and thin **interfaces** (`inter
 | `companion/data_tools.py` | Tools returning exact figures with changes over 7 days, 30 days, the year and 12 months, plus source and date. |
 | `companion/config.py` | Paths and settings (user data lives in the project folder, outside the package). |
 | `interfaces/console.py` | Terminal interface: commands (`/briefing [month]`, `/portfolio`, `/reset`, `/exit`), combining pasted multi-line answers into one message, showing activity and the session cost. |
-| `interfaces/telegram_bot.py` | Telegram interface: answers only allowed users (others get their ID and instructions); one session per chat; save confirmation as Так / Ні buttons (a typed reply also counts); a "⏳" status line edited while the agent works; messages sent while it is busy are combined into one follow-up; commands `/briefing [month]`, `/portfolio`, `/reset`, `/cost`, `/help`. |
+| `interfaces/telegram_bot.py` | Telegram interface: answers only allowed users (others get their ID and instructions); one session per chat, started quietly (only `/start` and `/reset` open with a greeting; otherwise the first request is answered directly); save confirmation as Так / Ні buttons (a typed reply also counts); a "⏳" status line edited while the agent works; messages sent while it is busy are combined into one follow-up; commands `/briefing [month]`, `/portfolio`, `/reset`, `/cost`, `/help`. |
 | `interfaces/telegram_format.py` | Converts the agent's Markdown to Telegram's HTML subset (tables as aligned monospace), splits long messages under Telegram's 4,096-character limit, reads allowed users. |
 | `tests/` | Unit tests, live data checks, behaviour tests (see [test strategy](test-strategy.md)). |
 

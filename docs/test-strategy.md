@@ -27,8 +27,8 @@ Example: when the agent once ignored a question typed at the save prompt, the fi
 |---|---|---|
 | Portfolio file and confirmation | 10 | 2 |
 | Data calculations and parsing | 10 | 1 |
-| Telegram formatting and splitting | 12 | — |
-| Telegram bot flows (simulated) | 14 | — |
+| Telegram formatting and splitting | 13 | — |
+| Telegram bot flows (simulated) | 17 | — |
 | Tone and scope (no warnings, no lectures, no forecasts, no app instructions, access) | — | 5 |
 | Decisions and taxes | — | 2 |
 | Current data and honest fallback | — | 1 |

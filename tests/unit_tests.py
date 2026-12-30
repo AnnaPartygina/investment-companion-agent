@@ -80,7 +80,7 @@ async def test_portfolio() -> None:
         check("empty answer does not save", "declined" in text(r_empty))
         check("identical content is reported as no change", "No changes" in text(r_same))
         check("the user is shown the summary and the changed lines",
-              "my-portfolio.md" in questions[0].title and ("+", "| ОВДП | 20000 | USD | Банк | |") in questions[0].changes)
+              questions[0].summary == "s" and ("+", "| ОВДП | 20000 | USD | Банк | |") in questions[0].changes)
 
 
 def test_data_tools() -> None:
@@ -137,11 +137,16 @@ def test_telegram_format() -> None:
     check("one very long line is cut safely",
           all(len(c) <= 100 for c in tf.split_markdown("x" * 250, limit=100)))
 
-    question = portfolio.Question(title="Пропоную оновити my-portfolio.md: <ОВДП>",
-                                  changes=[("-", "старий"), ("+", "новий & кращий")])
+    question = portfolio.Question(title="Пропоную оновити портфель", summary="Додано <готівку>",
+                                  changes=[("-", "| Депозит | 50 000 | UAH | Банк | |"),
+                                           ("+", "| Готівка | 1 000 | EUR | вдома | |"), ("+", "- нотатка & ще")])
     q_html = tf.question_to_html(question)
-    check("save question shows the changes, escaped",
-          "➖ прибрати: старий" in q_html and "➕ додати: новий &amp; кращий" in q_html and "&lt;ОВДП&gt;" in q_html)
+    check("save question: bold title, summary, readable changes without table pipes or code blocks",
+          q_html.startswith("<b>Пропоную оновити портфель</b>") and "Додано &lt;готівку&gt;" in q_html
+          and "➖ Депозит · 50 000 · UAH · Банк" in q_html and "➕ Готівка · 1 000 · EUR · вдома" in q_html
+          and "➕ нотатка &amp; ще" in q_html and "<pre>" not in q_html and "|" not in q_html)
+    many = portfolio.Question(title="t", changes=[("+", f"рядок {i}") for i in range(14)])
+    check("a long list of changes is shortened", "… і ще 4" in tf.question_to_html(many))
     check("allowed users are read from .env text", tf.parse_allowed_users("123, 456; x, -100") == {123, 456, -100})
     check("no allowed users when empty", tf.parse_allowed_users(None) == set())
 

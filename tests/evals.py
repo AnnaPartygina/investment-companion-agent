@@ -74,7 +74,7 @@ async def run_conversation(case: dict, system_prompt: str) -> dict:
 
         async def ask_user(question: portfolio.Question) -> str:
             answer = next(save_answers, "ні")
-            transcript.append(f'[Save prompt shown: "{question.title}"; the user typed: "{answer}"]')
+            transcript.append(f'[Save prompt shown: "{question.title}: {question.summary}"; the user typed: "{answer}"]')
             return answer
 
         options = agent.build_options(ask_user)

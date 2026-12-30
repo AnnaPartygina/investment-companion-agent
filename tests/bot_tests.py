@@ -39,6 +39,7 @@ class FakeBot:
     def __init__(self):
         self.sent: list[FakeMessage] = []
         self.edits: list[str] = []
+        self.chat_actions = 0
 
     async def send_message(self, chat_id, text, **kwargs):
         message = FakeMessage(self, text, kwargs.get("reply_markup"))
@@ -46,7 +47,7 @@ class FakeBot:
         return message
 
     async def send_chat_action(self, chat_id, action):
-        pass
+        self.chat_actions += 1
 
     def texts(self):
         return [m.text for m in self.sent]
@@ -124,11 +125,11 @@ class FakeClient:
             yield AM([TU("WebSearch", {"query": "S&P 500"}), TU("mcp__data__exchange_rates", {"currencies": ["USD"]})])
             long_text = "\n\n".join(f"**Розділ {i}**\n" + "текст " * 200 for i in range(6))
             yield AM([TB(long_text)])
-        elif "Start of the conversation" in self.last:
+        elif "Start the conversation as your instructions say" in self.last:     # the greeting request
             yield AM([TB("Вітаю! Яка ваша мета?")])
         else:
             yield AM([TU("mcp__data__exchange_rates", {"currencies": ["USD", "EUR"]}),
-                      TB(f"**Відповідь** на: {self.last}")])
+                      TB(f"**Відповідь** на: {self.last.splitlines()[-1]}")])   # the user's own text
         yield RM()
 
 
@@ -144,7 +145,7 @@ async def run() -> None:
     agent.AssistantMessage, agent.TextBlock, agent.ToolUseBlock, agent.ResultMessage = AM, TB, TU, RM
 
     bot = FakeBot()
-    bot_data = {"allowed": {111}, "states": {}}
+    bot_data = {"allowed": {111, 222, 333}, "states": {}}
     ctx = FakeContext(bot, bot_data)
 
     print("Telegram bot (simulated Telegram and agent)")
@@ -158,7 +159,9 @@ async def run() -> None:
     bot.sent.clear()
     await tb.text_message(FakeUpdate(bot, 111, "скільки коштує долар?"), ctx)
     texts = bot.texts()
-    check("the agent opens the conversation first", any("Вітаю! Яка ваша мета?" in t for t in texts))
+    check("a first question is answered directly, without a greeting or summary (test log #14)",
+          not any("Вітаю" in t for t in texts) and len(FakeClient.received) == 1
+          and "Answer it directly" in FakeClient.received[0] and "скільки коштує долар?" in FakeClient.received[0])
     check("the answer arrives formatted", any("<b>Відповідь</b> на: скільки коштує долар?" in t for t in texts))
     status = [m for m in bot.sent if m.text.startswith("⏳")]
     check("a status line shows the work and is removed afterwards",
@@ -167,17 +170,30 @@ async def run() -> None:
     # 3. the save question answered with a button
     state = bot_data["states"][111]
     bot.sent.clear()
-    question = portfolio.Question(title="Пропоную оновити my-portfolio.md: готівка", changes=[("+", "| Готівка | 100 | USD | вдома | |")])
+    question = portfolio.Question(title="Пропоную оновити портфель", summary="Додано готівку",
+                                  changes=[("+", "| Готівка | 100 | USD | вдома | |")])
     answer_task = asyncio.create_task(state.ask_user(question))
     await asyncio.sleep(0.05)
     shown = bot.sent[-1]
-    buttons = [b.text for row in shown.reply_markup.inline_keyboard for b in row] if shown.reply_markup else []
-    check("the save question shows the changes with Так / Ні buttons",
-          "➕ додати: | Готівка | 100 | USD | вдома | |" in shown.text and buttons == ["Так", "Ні"])
+    buttons = [(b.text, b.style) for row in shown.reply_markup.inline_keyboard for b in row] if shown.reply_markup else []
+    check("the save question shows readable changes with a green Так and a red Ні",
+          "➕ Готівка · 100 · USD · вдома" in shown.text and buttons == [("Так", "success"), ("Ні", "danger")])
     query = FakeQuery("answer:так")
     await tb.button_pressed(FakeUpdate(bot, 111, query=query), ctx)
     check("pressing Так answers the question and removes the buttons",
           await answer_task == "так" and query.markup_removed)
+
+    # 3b. no "typing…" while the bot waits for the user's answer
+    tb.TYPING_INTERVAL_SECONDS = 0.01
+    waiting_task = asyncio.create_task(state.run(state.ask_user(question)))
+    await asyncio.sleep(0.05)
+    actions_when_asked = bot.chat_actions
+    await asyncio.sleep(0.2)
+    actions_while_waiting = bot.chat_actions - actions_when_asked
+    await tb.button_pressed(FakeUpdate(bot, 111, query=FakeQuery("answer:ні")), ctx)
+    await waiting_task
+    tb.TYPING_INTERVAL_SECONDS = 4
+    check('no "typing…" while a question waits for the user', actions_while_waiting == 0)
 
     # 4. a typed reply instead of a button
     answer_task = asyncio.create_task(state.ask_user(question))
@@ -213,6 +229,21 @@ async def run() -> None:
           len(long_parts) > 1 and all(len(t) < 4096 for t in long_parts))
     check("the briefing is saved", any("2" in t and "-month.md" in t for t in bot.texts())
           and len(list((tmp / "briefings").glob("*-month.md"))) == 1)
+
+    # a briefing as the very first action in a new chat (test log #14)
+    bot.sent.clear()
+    received_before = len(FakeClient.received)
+    await tb.briefing_command(FakeUpdate(bot, 222, "/briefing"), FakeContext(bot, bot_data))
+    first_request = FakeClient.received[received_before:]
+    check("/briefing as the first action gives only the briefing (no greeting or portfolio summary)",
+          not any("Вітаю" in t for t in bot.texts()) and len(first_request) == 1
+          and "Briefing task" in first_request[0] and "Answer it directly" in first_request[0])
+
+    # /start still greets
+    bot.sent.clear()
+    await tb.start_command(FakeUpdate(bot, 333, "/start"), FakeContext(bot, bot_data))
+    check("/start shows the intro and the agent greets", any("Команди" in t for t in bot.texts())
+          and any("Вітаю! Яка ваша мета?" in t for t in bot.texts()))
 
     # /cost and /portfolio
     bot.sent.clear()

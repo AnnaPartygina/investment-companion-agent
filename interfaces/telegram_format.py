@@ -137,13 +137,30 @@ def split_markdown(markdown: str, limit: int = CHUNK_LIMIT) -> list[str]:
 
 # ---------- questions and settings ----------
 
+MAX_CHANGE_LINES = 10
+
+
+def readable_line(line: str) -> str:
+    """A changed line of the portfolio file in plain words: table rows without the | separators."""
+    line = line.strip()
+    if line.startswith("|"):
+        return " · ".join(cell for cell in _table_cells(line) if cell)
+    return re.sub(r"^[-*]\s+", "", line)
+
+
 def question_to_html(question: Question) -> str:
-    """A question from the agent's tools (e.g. "save these changes?") as a Telegram message."""
+    """A question from the agent's tools (e.g. "save these changes?") as a Telegram message:
+    a bold title, the agent's summary, the exact changes in plain words, then the question."""
     parts = [f"<b>{html.escape(question.title, quote=False)}</b>"]
+    if question.summary:
+        parts.append(html.escape(question.summary, quote=False))
     if question.changes:
-        lines = [("➖ прибрати: " if kind == "-" else "➕ додати: ") + line for kind, line in question.changes]
-        parts.append("<pre>" + html.escape("\n".join(lines), quote=False) + "</pre>")
-    parts.append(html.escape(question.prompt, quote=False))
+        shown = question.changes[:MAX_CHANGE_LINES]
+        lines = [("➖ " if kind == "-" else "➕ ") + readable_line(line) for kind, line in shown]
+        if len(question.changes) > MAX_CHANGE_LINES:
+            lines.append(f"… і ще {len(question.changes) - MAX_CHANGE_LINES}")
+        parts.append("\n" + html.escape("\n".join(lines), quote=False))
+    parts.append("\n" + html.escape(question.prompt, quote=False))
     return "\n".join(parts)
 
 

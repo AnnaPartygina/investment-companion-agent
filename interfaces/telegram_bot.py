@@ -33,6 +33,8 @@ from interfaces.telegram_format import (
 log = logging.getLogger("telegram_bot")
 
 ANSWER_TIMEOUT_SECONDS = 600          # how long a "save these changes?" question waits for an answer
+TYPING_INTERVAL_SECONDS = 4           # Telegram shows "typing…" for ~5 seconds per signal
+BUTTON_STYLES = {"так": "success", "ні": "danger"}   # green / red (Bot API 9.4; older apps show them plain)
 NO_PREVIEW = LinkPreviewOptions(is_disabled=True)
 COMMANDS = [
     ("briefing", "Брифінг за тиждень (/briefing month — за місяць)"),
@@ -108,7 +110,8 @@ class ChatState:
         await self.clear_status()
         loop = asyncio.get_running_loop()
         self.pending = loop.create_future()
-        buttons = InlineKeyboardMarkup([[InlineKeyboardButton(option.capitalize(), callback_data=f"answer:{option}")
+        buttons = InlineKeyboardMarkup([[InlineKeyboardButton(option.capitalize(), callback_data=f"answer:{option}",
+                                                              style=BUTTON_STYLES.get(option))
                                          for option in question.options]])
         await self._send_html(question_to_html(question), fallback=question.title, reply_markup=buttons)
         try:
@@ -120,14 +123,18 @@ class ChatState:
 
     # ----- running agent requests -----
 
+    def waiting_for_user(self) -> bool:
+        return self.pending is not None and not self.pending.done()
+
     async def _keep_typing(self) -> None:
-        """Telegram shows "typing…" for ~5 seconds; repeat it while the agent works."""
+        """Repeats "typing…" while the agent works, but not while a question waits for the user."""
         while True:
-            try:
-                await self.bot.send_chat_action(self.chat_id, ChatAction.TYPING)
-            except TelegramError:
-                pass
-            await asyncio.sleep(4)
+            if not self.waiting_for_user():
+                try:
+                    await self.bot.send_chat_action(self.chat_id, ChatAction.TYPING)
+                except TelegramError:
+                    pass
+            await asyncio.sleep(TYPING_INTERVAL_SECONDS)
 
     async def run(self, work) -> None:
         """Runs one agent request (a coroutine), then any messages that arrived meanwhile."""
@@ -147,17 +154,18 @@ class ChatState:
                 await self.clear_status()
 
     async def ensure_started(self) -> None:
+        """Starts a conversation quietly: the first request is answered directly, without a greeting."""
         if not self.started:
-            await self.session.start()             # the agent opens the conversation
+            await self.session.start(greet=False)
             self.started = True
 
     async def restart(self) -> None:
-        self.started = False
-        await self.ensure_started()
+        """/start and /reset: a fresh conversation that the agent opens with a greeting."""
+        await self.session.start(greet=True)
+        self.started = True
 
     async def handle_text(self, text: str) -> None:
-        if not self.started:
-            await self.ensure_started()
+        await self.ensure_started()
         await self.session.ask(text)
 
     async def handle_briefing(self, period: str) -> None:
@@ -248,7 +256,7 @@ async def text_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     if not (state := await chat_state(update, context)):
         return
     text = update.effective_message.text
-    if state.pending is not None and not state.pending.done():
+    if state.waiting_for_user():
         state.pending.set_result(text)             # a typed answer to an open question
         return
     if state.lock.locked():
@@ -264,7 +272,7 @@ async def button_pressed(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         await query.answer()
         return
     option = (query.data or "").removeprefix("answer:")
-    if state.pending is not None and not state.pending.done():
+    if state.waiting_for_user():
         state.pending.set_result(option)
         await query.answer(f"Обрано: {option}")
     else:

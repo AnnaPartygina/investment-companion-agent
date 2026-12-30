@@ -61,6 +61,17 @@ def build_kickoff() -> str:
     )
 
 
+def build_quiet_preface() -> str:
+    """Context for a conversation that starts with the user's own request (no greeting).
+    Sent together with the user's first message."""
+    content = portfolio.read()
+    return (
+        f"[Start of the conversation. Today is {date.today():%Y-%m-%d}. "
+        f"The user's portfolio file, for context:\n\n{content}\n\n"
+        "The user's first message follows. Answer it directly: no greeting, no portfolio summary.]"
+    )
+
+
 def build_briefing_request(period: str = "week") -> str:
     """The briefing module, loaded only when a briefing is requested."""
     period_text = BRIEFING_PERIODS[period][0]
@@ -126,17 +137,28 @@ class CompanionSession:
         self.on_thinking = on_thinking
         self.client: ClaudeSDKClient | None = None
         self.cost_usd = 0.0
+        self._preface: str | None = None           # context waiting to go with the first message
 
-    async def start(self) -> None:
-        """Starts a fresh conversation; the agent opens it (asks its first question or summarises)."""
+    async def start(self, greet: bool = True) -> None:
+        """Starts a fresh conversation.
+
+        greet=True:  the agent opens it (asks its first question or summarises the portfolio).
+        greet=False: no opening message; the portfolio context goes with the user's first request,
+                     which the agent answers directly (e.g. a briefing as the very first action).
+        """
         await self.close()
         self.client = ClaudeSDKClient(options=build_options(self.ask_user))
         await self.client.connect()
-        await self.ask(build_kickoff())
+        if greet:
+            await self.ask(build_kickoff())
+        else:
+            self._preface = build_quiet_preface()
 
     async def ask(self, text: str) -> str:
         """Sends a message; reports the reply through the callbacks and returns its full text."""
         assert self.client is not None, "call start() first"
+        if self._preface:
+            text, self._preface = f"{self._preface}\n\n{text}", None
         await self.on_thinking()
         await self.client.query(text)
 

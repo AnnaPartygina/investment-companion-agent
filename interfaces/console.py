@@ -85,7 +85,7 @@ class ConsoleOutput:
 
     async def ask_user(self, question: portfolio.Question) -> str:
         """Shows a question from the agent's tools: removed lines in red, added in green."""
-        print(f"\n{BOLD}{question.title}{RESET}")
+        print(f"\n{BOLD}{question.title}:{RESET} {question.summary}")
         for kind, line in question.changes:
             print(f"{RED}  − прибрати: {line}{RESET}" if kind == "-" else f"{GREEN}  + додати:   {line}{RESET}")
         answer = await self.reader.read_message(f"{CYAN}{question.prompt} ({'/'.join(question.options)}): {RESET}")

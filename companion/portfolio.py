@@ -28,7 +28,8 @@ TOOL_NAMES = [f"mcp__{SERVER_NAME}__read_portfolio", f"mcp__{SERVER_NAME}__updat
 class Question:
     """A question the agent's tools ask the user. Each interface shows it its own way
     (coloured lines in the console, a message with buttons in Telegram)."""
-    title: str                                        # e.g. "Пропоную оновити my-portfolio.md: …"
+    title: str                                        # e.g. "Пропоную оновити портфель"
+    summary: str = ""                                 # the agent's one-line description of the change
     changes: list[tuple[str, str]] = field(default_factory=list)   # ("-", removed line) / ("+", added line)
     prompt: str = "Зберегти ці зміни?"
     options: tuple[str, str] = ("так", "ні")
@@ -95,7 +96,9 @@ def build_server(ask_user: Callable[[Question], Awaitable[str]]):
         "update_portfolio",
         "Propose a change to the user's portfolio file. Pass the COMPLETE new file content "
         "(keep the structure and the user's wording) and a one-line summary of the change in the "
-        "user's language. The user sees the difference and decides; the result tells you whether it was saved.",
+        "user's language, in plain words about their investments (e.g. «Додати готівку 1 000 EUR»), "
+        "never naming files, tables or sections. "
+        "The user sees the difference and decides; the result tells you whether it was saved.",
         {"new_content": str, "summary": str},
     )
     async def update_portfolio(args: dict[str, Any]) -> dict[str, Any]:
@@ -104,7 +107,7 @@ def build_server(ask_user: Callable[[Question], Awaitable[str]]):
         if new == old:
             return _text("No changes: the file already has this content.")
 
-        question = Question(title=f"Пропоную оновити {PORTFOLIO_FILE.name}: {args.get('summary', '')}",
+        question = Question(title="Пропоную оновити портфель", summary=args.get("summary", ""),
                             changes=diff_lines(old, new))
         answer = (await ask_user(question)).strip()
 

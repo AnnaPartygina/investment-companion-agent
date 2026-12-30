@@ -43,10 +43,10 @@ Claude Agent SDK (Python) · Claude model · NBU, FRED and CoinGecko open data. 
 
 Testing an AI agent needs more than unit tests — the same question gets a differently worded answer each time. → [Test strategy](docs/test-strategy.md)
 
-- **46 automated checks on every push:** unit tests for deterministic code (portfolio file, confirmation flow, data calculations, Telegram formatting) and **bot flow tests** that drive the real Telegram bot code with a simulated Telegram and a simulated agent (access control, buttons, busy-agent handling, long briefings).
+- **50 automated checks on every push:** unit tests for deterministic code (portfolio file, confirmation flow, data calculations, Telegram formatting) and **bot flow tests** that drive the real Telegram bot code with a simulated Telegram and a simulated agent (access control, buttons, busy-agent handling, long briefings).
 - **Live data checks** for every data source — run weekly.
 - **13 behaviour tests (evals):** scripted conversations checked by a judge model against plain-language criteria (behaviour, not wording), plus exact checks in code (e.g. "the file was not changed").
-- **Every problem found in user testing becomes a test case.** → [User-test log](docs/user-test-log.md) (13 findings: problem → root cause → fix → regression protection)
+- **Every problem found in user testing becomes a test case.** → [User-test log](docs/user-test-log.md) (16 findings: problem → root cause → fix → regression protection)
 
 ## How this project was made
 
@@ -80,7 +80,7 @@ Commands: `/briefing` (`/briefing month`), `/portfolio`, `/reset`, `/exit`. The 
 3. Start the bot: `python -m interfaces.telegram_bot`
 4. Message your bot. It answers only allowed users: the first time, it replies with your Telegram ID. Add it to `.env` as `TELEGRAM_ALLOWED_USERS=<your id>` and restart the bot.
 
-Commands: `/briefing` (`/briefing month`), `/portfolio`, `/reset`, `/cost`, `/help`. Proposed portfolio changes come with **Так / Ні** buttons. The bot runs while your computer is on; hosting it on a server is the next step. Web search costs about $10 per 1,000 searches plus tokens; it must be allowed in the Claude Console (Settings → Capabilities), which is the default.
+Commands: `/briefing` (`/briefing month`), `/portfolio`, `/reset`, `/cost`, `/help`. Proposed portfolio changes show the exact change in plain words, with a green **Так** and a red **Ні** button. The bot runs while your computer is on; hosting it on a server is the next step. Web search costs about $10 per 1,000 searches plus tokens; it must be allowed in the Claude Console (Settings → Capabilities), which is the default.
 
 ## Tests
 
